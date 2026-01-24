@@ -100,6 +100,19 @@ WHALE_THRESHOLD_5MIN=2000
 MIN_ARB_EDGE=0.03
 ```
 
+## Quick Start
+
+```bash
+# Easy run script (handles venv, deps, everything)
+./run.sh              # Start bot (paper trading)
+./run.sh live         # Start bot (LIVE trading)
+./run.sh dash         # Portfolio dashboard
+./run.sh arb          # Arbitrage scan
+./run.sh whale        # Whale statistics
+./run.sh weather      # Weather market monitor
+./run.sh help         # Show all commands
+```
+
 ## Usage
 
 ### Run the Bot
@@ -121,11 +134,40 @@ python main.py --scan-arb
 python main.py --whale-stats
 ```
 
+### Portfolio Dashboard (P&L Tracking)
+
+```bash
+# One-time snapshot
+python scripts/dashboard.py
+
+# Live updating (refreshes every 30s)
+python scripts/dashboard.py --watch
+
+# JSON output for integrations
+python scripts/dashboard.py --json
+
+# Group by category
+python scripts/dashboard.py --category
+```
+
+### Weather Markets
+
+```bash
+# All weather markets
+python scripts/weather_monitor.py
+
+# Filter by city
+python scripts/weather_monitor.py --city NYC
+python scripts/weather_monitor.py --city LA
+python scripts/weather_monitor.py --city CHI
+```
+
 ### Utility Scripts
 
 ```bash
 # Backfill historical data
 python scripts/backfill_history.py --days 7
+python scripts/backfill_history.py --days 30 --markets "TEMP-*"
 
 # Analyze whale performance
 python scripts/analyze_whales.py
@@ -148,11 +190,14 @@ kalshi-bot/
 │   └── external_signals.py # News/calendar scrapers
 ├── config/
 │   ├── settings.py         # Load from .env
-│   └── markets.py          # Watchlists, categories
+│   └── markets.py          # Watchlists, categories, weather
 ├── scripts/
 │   ├── backfill_history.py # Historical data fetch
-│   └── analyze_whales.py   # Whale performance report
+│   ├── analyze_whales.py   # Whale performance report
+│   ├── dashboard.py        # Portfolio P&L dashboard
+│   └── weather_monitor.py  # Weather markets monitor
 ├── main.py                 # Async orchestrator
+├── run.sh                  # Quick start script
 ├── requirements.txt
 ├── .env.example
 └── README.md

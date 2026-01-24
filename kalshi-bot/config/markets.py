@@ -96,27 +96,58 @@ TEMPORAL_RELATIONSHIPS: List[tuple] = [
 
 # Category mappings for ticker prefix detection
 TICKER_CATEGORY_MAP: Dict[str, MarketCategory] = {
+    # Politics
     "PRES": MarketCategory.POLITICS,
     "ELECT": MarketCategory.POLITICS,
     "SENATE": MarketCategory.POLITICS,
     "HOUSE": MarketCategory.POLITICS,
+    "GOV": MarketCategory.POLITICS,
+    "MAYOR": MarketCategory.POLITICS,
+    # Economics
     "FED": MarketCategory.ECONOMICS,
     "FOMC": MarketCategory.ECONOMICS,
     "GDP": MarketCategory.ECONOMICS,
     "CPI": MarketCategory.ECONOMICS,
     "JOBS": MarketCategory.ECONOMICS,
     "UNEMP": MarketCategory.ECONOMICS,
+    "NFP": MarketCategory.ECONOMICS,
+    "PAYROLL": MarketCategory.ECONOMICS,
+    "INFLATION": MarketCategory.ECONOMICS,
+    "RECESSION": MarketCategory.ECONOMICS,
+    # Finance
     "INX": MarketCategory.FINANCE,
     "SPX": MarketCategory.FINANCE,
+    "SPY": MarketCategory.FINANCE,
     "DJI": MarketCategory.FINANCE,
     "NDX": MarketCategory.FINANCE,
+    "NASDAQ": MarketCategory.FINANCE,
+    "VIX": MarketCategory.FINANCE,
+    "STOCK": MarketCategory.FINANCE,
+    # Crypto
     "BTC": MarketCategory.CRYPTO,
     "ETH": MarketCategory.CRYPTO,
     "CRYPTO": MarketCategory.CRYPTO,
+    "BITCOIN": MarketCategory.CRYPTO,
+    "ETHER": MarketCategory.CRYPTO,
+    # Weather - comprehensive
     "TEMP": MarketCategory.WEATHER,
     "SNOW": MarketCategory.WEATHER,
     "RAIN": MarketCategory.WEATHER,
     "HURRICANE": MarketCategory.WEATHER,
+    "STORM": MarketCategory.WEATHER,
+    "TORNADO": MarketCategory.WEATHER,
+    "FLOOD": MarketCategory.WEATHER,
+    "HEAT": MarketCategory.WEATHER,
+    "COLD": MarketCategory.WEATHER,
+    "WEATHER": MarketCategory.WEATHER,
+    "CLIMATE": MarketCategory.WEATHER,
+    "DROUGHT": MarketCategory.WEATHER,
+    "WILDFIRE": MarketCategory.WEATHER,
+    "HIGHTEMP": MarketCategory.WEATHER,
+    "LOWTEMP": MarketCategory.WEATHER,
+    "NYC": MarketCategory.WEATHER,  # NYC weather markets
+    "LA": MarketCategory.WEATHER,   # LA weather markets
+    "CHI": MarketCategory.WEATHER,  # Chicago weather
 }
 
 
