@@ -309,18 +309,14 @@ class KalshiBot:
         """Run the bot until interrupted."""
         await self.start()
 
-        # Wait for shutdown signal
-        stop_event = asyncio.Event()
-
-        def signal_handler():
-            stop_event.set()
-
-        loop = asyncio.get_event_loop()
-        for sig in (signal.SIGINT, signal.SIGTERM):
-            loop.add_signal_handler(sig, signal_handler)
-
         logger.info("Bot running, press Ctrl+C to stop")
-        await stop_event.wait()
+
+        # Windows-compatible: just wait for tasks or KeyboardInterrupt
+        try:
+            while self._running:
+                await asyncio.sleep(1)
+        except asyncio.CancelledError:
+            pass
 
         await self.stop()
 
@@ -455,7 +451,11 @@ def main(live: bool, dashboard: bool, scan_arb: bool, whale_stats: bool) -> None
         # Run the full bot
         mode = "LIVE" if live else "PAPER"
         console.print(f"\n[bold green]Starting Kalshi Bot in {mode} mode[/bold green]\n")
-        asyncio.run(bot.run_forever())
+        try:
+            asyncio.run(bot.run_forever())
+        except KeyboardInterrupt:
+            console.print("\n[yellow]Shutting down...[/yellow]")
+            asyncio.run(bot.stop())
 
 
 if __name__ == "__main__":
