@@ -1,6 +1,10 @@
-"""Kalshi API wrapper with async support, rate limiting, and auto-retry."""
+"""Kalshi API wrapper with async support, rate limiting, and auto-retry.
+
+Supports both email/password and RSA key authentication (for Google OAuth users).
+"""
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import time
@@ -19,6 +23,15 @@ from tenacity import (
 )
 
 logger = structlog.get_logger(__name__)
+
+# Try to import cryptography for RSA signing (optional)
+try:
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+    HAS_CRYPTO = True
+except ImportError:
+    HAS_CRYPTO = False
+    logger.warning("cryptography not installed - RSA key auth unavailable")
 
 
 class KalshiAPIError(Exception):
@@ -247,15 +260,29 @@ class Order:
 
 
 class KalshiAPI:
-    """Async Kalshi API client with rate limiting and auto-retry."""
+    """Async Kalshi API client with rate limiting and auto-retry.
+
+    Supports two authentication methods:
+    1. Email/Password - for direct Kalshi accounts
+    2. RSA API Keys - for Google/social OAuth accounts
+
+    For Google OAuth users:
+        1. Go to https://kalshi.com/account/api
+        2. Create an API key
+        3. Download the private key file
+        4. Use api_key_id and private_key_path parameters
+    """
 
     BASE_URL = "https://trading-api.kalshi.com/trade-api/v2"
     DEMO_URL = "https://demo-api.kalshi.co/trade-api/v2"
 
     def __init__(
         self,
-        email: str,
-        password: str,
+        email: Optional[str] = None,
+        password: Optional[str] = None,
+        api_key_id: Optional[str] = None,
+        private_key_path: Optional[str] = None,
+        private_key_content: Optional[str] = None,
         api_base: Optional[str] = None,
         rate_limit: int = 10,
         rate_period: float = 1.0,
@@ -263,12 +290,63 @@ class KalshiAPI:
     ):
         self.email = email
         self.password = password
+        self.api_key_id = api_key_id
+        self.private_key_path = private_key_path
+        self.private_key_content = private_key_content
         self.api_base = api_base or (self.DEMO_URL if paper_trading else self.BASE_URL)
         self.paper_trading = paper_trading
         self._auth_token: Optional[AuthToken] = None
+        self._private_key = None
         self._session: Optional[aiohttp.ClientSession] = None
         self._throttler = Throttler(rate_limit=rate_limit, period=rate_period)
         self._lock = asyncio.Lock()
+
+        # Determine auth method
+        if api_key_id and (private_key_path or private_key_content):
+            self._auth_method = "rsa"
+            self._load_private_key()
+        elif email and password:
+            self._auth_method = "password"
+        else:
+            raise ValueError(
+                "Must provide either (email, password) or (api_key_id, private_key_path/content)"
+            )
+
+    def _load_private_key(self) -> None:
+        """Load RSA private key for API key authentication."""
+        if not HAS_CRYPTO:
+            raise ImportError(
+                "cryptography package required for RSA auth. "
+                "Install with: pip install cryptography"
+            )
+
+        if self.private_key_content:
+            key_data = self.private_key_content.encode()
+        elif self.private_key_path:
+            with open(self.private_key_path, "rb") as f:
+                key_data = f.read()
+        else:
+            raise ValueError("No private key provided")
+
+        self._private_key = serialization.load_pem_private_key(key_data, password=None)
+        logger.info("RSA private key loaded for API authentication")
+
+    def _sign_request(self, method: str, path: str, timestamp: int) -> str:
+        """Sign a request with RSA private key."""
+        if not self._private_key:
+            raise ValueError("Private key not loaded")
+
+        # Create message to sign: timestamp + method + path
+        message = f"{timestamp}{method}{path}".encode()
+
+        # Sign with RSA-PSS
+        signature = self._private_key.sign(
+            message,
+            padding.PKCS1v15(),
+            hashes.SHA256()
+        )
+
+        return base64.b64encode(signature).decode()
 
     async def __aenter__(self) -> "KalshiAPI":
         """Enter async context."""
@@ -294,24 +372,35 @@ class KalshiAPI:
             self._session = None
 
     async def _ensure_authenticated(self) -> None:
-        """Ensure we have a valid auth token."""
+        """Ensure we have a valid auth token (for password auth only)."""
+        if self._auth_method == "rsa":
+            # RSA auth signs each request, no token needed
+            return
+
         async with self._lock:
             if self._auth_token is None or self._auth_token.is_expired:
                 await self._authenticate()
 
     async def _authenticate(self) -> None:
-        """Authenticate and get a new token."""
+        """Authenticate with email/password and get a token."""
+        if self._auth_method == "rsa":
+            # RSA auth doesn't use tokens
+            logger.info("Using RSA key authentication")
+            return
+
         url = f"{self.api_base}/login"
         payload = {"email": self.email, "password": self.password}
 
-        logger.info("Authenticating with Kalshi API")
+        logger.info("Authenticating with Kalshi API (email/password)")
 
         async with self._session.post(url, json=payload) as response:
             if response.status != 200:
                 text = await response.text()
                 raise AuthenticationError(
                     response.status,
-                    f"Authentication failed: {text}",
+                    f"Authentication failed: {text}. "
+                    f"If you signed up with Google, you need to use API keys instead. "
+                    f"Go to https://kalshi.com/account/api to generate keys.",
                 )
 
             data = await response.json()
@@ -322,14 +411,24 @@ class KalshiAPI:
             )
             logger.info("Authentication successful", member_id=self._auth_token.member_id)
 
-    def _get_headers(self) -> Dict[str, str]:
-        """Get request headers with auth token."""
+    def _get_headers(self, method: str = "GET", path: str = "") -> Dict[str, str]:
+        """Get request headers with appropriate auth."""
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
-        if self._auth_token:
+
+        if self._auth_method == "rsa":
+            # RSA key authentication - sign each request
+            timestamp = int(time.time() * 1000)  # Milliseconds
+            signature = self._sign_request(method, path, timestamp)
+            headers["KALSHI-ACCESS-KEY"] = self.api_key_id
+            headers["KALSHI-ACCESS-SIGNATURE"] = signature
+            headers["KALSHI-ACCESS-TIMESTAMP"] = str(timestamp)
+        elif self._auth_token:
+            # Password authentication - use bearer token
             headers["Authorization"] = f"Bearer {self._auth_token.token}"
+
         return headers
 
     @retry(
@@ -355,7 +454,7 @@ class KalshiAPI:
                 url,
                 params=params,
                 json=json_data,
-                headers=self._get_headers(),
+                headers=self._get_headers(method, endpoint),
             ) as response:
                 if response.status == 429:
                     logger.warning("Rate limited, will retry")

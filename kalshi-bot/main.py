@@ -75,6 +75,8 @@ class KalshiBot:
         self.api = KalshiAPI(
             email=settings.kalshi.email,
             password=settings.kalshi.password,
+            api_key_id=settings.kalshi.api_key_id,
+            private_key_path=settings.kalshi.private_key_path,
             api_base=settings.kalshi.api_base,
             rate_limit=settings.rate_limit.rate_limit,
             rate_period=settings.rate_limit.rate_period,
@@ -427,9 +429,15 @@ def main(live: bool, dashboard: bool, scan_arb: bool, whale_stats: bool) -> None
     """Kalshi Trading Bot - Whale tracking, arbitrage detection, ML data collection."""
     settings = get_settings()
 
-    # Validate settings
-    if not settings.kalshi.email or not settings.kalshi.password:
-        console.print("[red]Error: KALSHI_EMAIL and KALSHI_PASSWORD must be set in .env[/red]")
+    # Validate settings - need either email/password OR api_key/private_key
+    has_password_auth = settings.kalshi.email and settings.kalshi.password
+    has_api_key_auth = settings.kalshi.api_key_id and settings.kalshi.private_key_path
+
+    if not has_password_auth and not has_api_key_auth:
+        console.print("[red]Error: Authentication required![/red]")
+        console.print("\nOption 1 (direct account): Set KALSHI_EMAIL and KALSHI_PASSWORD")
+        console.print("\nOption 2 (Google OAuth): Set KALSHI_API_KEY_ID and KALSHI_PRIVATE_KEY_PATH")
+        console.print("  -> Get API keys at: https://kalshi.com/account/api")
         sys.exit(1)
 
     if live and settings.trading.paper_trading:

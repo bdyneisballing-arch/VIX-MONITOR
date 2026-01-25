@@ -28,6 +28,9 @@ structlog>=23.2.0
 # HTTP client utilities
 tenacity>=8.2.0
 
+# Cryptography for RSA auth (Google OAuth users)
+cryptography>=41.0.0
+
 # News API
 newsapi-python>=0.2.7
 

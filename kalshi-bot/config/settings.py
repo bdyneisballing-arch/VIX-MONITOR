@@ -11,9 +11,16 @@ from dotenv import load_dotenv
 
 @dataclass
 class KalshiConfig:
-    """Kalshi API configuration."""
-    email: str
-    password: str
+    """Kalshi API configuration.
+
+    Supports two auth methods:
+    1. email + password: For direct Kalshi accounts
+    2. api_key_id + private_key_path: For Google OAuth accounts
+    """
+    email: Optional[str] = None
+    password: Optional[str] = None
+    api_key_id: Optional[str] = None
+    private_key_path: Optional[str] = None
     api_base: str = "https://trading-api.kalshi.com/trade-api/v2"
 
 
@@ -83,8 +90,10 @@ class Settings:
             load_dotenv(env_path)
 
         kalshi = KalshiConfig(
-            email=os.getenv("KALSHI_EMAIL", ""),
-            password=os.getenv("KALSHI_PASSWORD", ""),
+            email=os.getenv("KALSHI_EMAIL") or None,
+            password=os.getenv("KALSHI_PASSWORD") or None,
+            api_key_id=os.getenv("KALSHI_API_KEY_ID") or None,
+            private_key_path=os.getenv("KALSHI_PRIVATE_KEY_PATH") or None,
             api_base=os.getenv("KALSHI_API_BASE", "https://trading-api.kalshi.com/trade-api/v2"),
         )
 
