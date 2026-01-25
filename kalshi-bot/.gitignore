@@ -83,3 +83,4 @@ data/
 exports/
 *.csv
 !.env.example
+*.pem
