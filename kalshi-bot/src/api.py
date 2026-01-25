@@ -423,12 +423,13 @@ class KalshiAPI:
 
         if self._auth_method == "rsa":
             # RSA key authentication - sign each request
-            # Kalshi expects timestamp in milliseconds
-            timestamp = int(time.time() * 1000)
-            signature = self._sign_request(method.upper(), path, timestamp)
+            timestamp_ms = int(time.time() * 1000)
+            # Kalshi expects the full path including /trade-api/v2
+            full_path = f"/trade-api/v2{path}"
+            signature = self._sign_request(method.upper(), full_path, timestamp_ms)
             headers["KALSHI-ACCESS-KEY"] = self.api_key_id
             headers["KALSHI-ACCESS-SIGNATURE"] = signature
-            headers["KALSHI-ACCESS-TIMESTAMP"] = str(timestamp)
+            headers["KALSHI-ACCESS-TIMESTAMP"] = str(timestamp_ms)
         elif self._auth_token:
             # Password authentication - use bearer token
             headers["Authorization"] = f"Bearer {self._auth_token.token}"
