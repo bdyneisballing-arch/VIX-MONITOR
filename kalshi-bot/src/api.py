@@ -339,10 +339,13 @@ class KalshiAPI:
         # Create message to sign: timestamp + method + path
         message = f"{timestamp}{method}{path}".encode()
 
-        # Sign with RSA-PSS
+        # Sign with RSA-PSS (Kalshi's required algorithm)
         signature = self._private_key.sign(
             message,
-            padding.PKCS1v15(),
+            padding.PSS(
+                mgf=padding.MGF1(hashes.SHA256()),
+                salt_length=padding.PSS.MAX_LENGTH
+            ),
             hashes.SHA256()
         )
 
@@ -420,8 +423,9 @@ class KalshiAPI:
 
         if self._auth_method == "rsa":
             # RSA key authentication - sign each request
-            timestamp = int(time.time() * 1000)  # Milliseconds
-            signature = self._sign_request(method, path, timestamp)
+            # Kalshi expects timestamp in milliseconds
+            timestamp = int(time.time() * 1000)
+            signature = self._sign_request(method.upper(), path, timestamp)
             headers["KALSHI-ACCESS-KEY"] = self.api_key_id
             headers["KALSHI-ACCESS-SIGNATURE"] = signature
             headers["KALSHI-ACCESS-TIMESTAMP"] = str(timestamp)
